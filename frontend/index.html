@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MiMo Lore Forge — Cinematic Character Pipeline</title>
+<style>
+  :root {
+    --bg: #06060d;
+    --bg2: #0d0d1a;
+    --panel: #131322;
+    --panel2: #1a1a30;
+    --border: #2a2a44;
+    --text: #e8e8f5;
+    --muted: #8a8aae;
+    --pink: #ff5d8f;
+    --purple: #7c4dff;
+    --cyan: #00d4ff;
+    --amber: #ffb347;
+    --green: #2ed573;
+    --red: #ff3b3b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse 100% 60% at 20% -10%, rgba(124, 77, 255, 0.18), transparent 50%),
+      radial-gradient(ellipse 80% 50% at 90% 110%, rgba(255, 93, 143, 0.15), transparent 50%),
+      radial-gradient(ellipse 60% 40% at 50% 50%, rgba(0, 212, 255, 0.06), transparent 50%);
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(124, 77, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124, 77, 255, 0.04) 1px, transparent 1px);
+    background-size: 50px 50px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
+  }
+
+  /* ─────────────── Header ─────────────── */
+  header {
+    position: relative; z-index: 1; padding: 28px 40px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-logo {
+    width: 46px; height: 46px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--purple), var(--pink));
+    display: grid; place-items: center; font-size: 24px;
+    box-shadow: 0 8px 24px rgba(124, 77, 255, 0.35);
+  }
+  .brand-text h1 {
+    font-size: 22px; font-weight: 800; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #ff5d8f, #7c4dff, #00d4ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .brand-text p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .header-right { display: flex; gap: 10px; align-items: center; }
+  .badge {
+    padding: 5px 12px; border-radius: 14px; font-size: 11px; font-weight: 600;
+    background: rgba(124, 77, 255, 0.12); color: var(--purple);
+    border: 1px solid rgba(124, 77, 255, 0.3); letter-spacing: 0.4px; text-transform: uppercase;
+  }
+  .badge.live {
+    background: rgba(46, 213, 115, 0.12); color: var(--green);
+    border-color: rgba(46, 213, 115, 0.3);
+  }
+  .badge.live::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); margin-right: 6px; animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.4; } }
+
+  /* ─────────────── Main grid ─────────────── */
+  .container {
+    max-width: 1440px; margin: 0 auto; padding: 24px 40px 80px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 22px;
+    position: relative; z-index: 1;
+  }
+
+  /* ─────────────── Left panel: Input + Pipeline ─────────────── */
+  .input-card {
+    background: linear-gradient(180deg, var(--panel), var(--bg2));
+    border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    grid-column: 1 / 2;
+  }
+  .input-card h2 {
+    font-size: 14px; color: var(--muted); margin-bottom: 12px; letter-spacing: 0.6px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .input-card .prompt {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; font-size: 15px; color: var(--text);
+    font-family: 'JetBrains Mono', 'Menlo', monospace; line-height: 1.6;
+    border-left: 3px solid var(--pink);
+  }
+  .input-card .meta-row {
+    display: flex; gap: 20px; margin-top: 14px; flex-wrap: wrap;
+  }
+  .meta { font-size: 12px; color: var(--muted); }
+  .meta b { color: var(--text); font-weight: 600; }
+
+  /* ─────────────── Pipeline stages ─────────────── */
+  .pipeline {
+    background: linear-gradient(180deg, var(--panel), var(--bg2));
+    border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    grid-column: 1 / 2;
+  }
+  .pipeline h2 {
+    font-size: 14px; color: var(--muted); margin-bottom: 16px; letter-spacing: 0.6px;
+    text-transform: uppercase; font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .pipeline h2 .total {
+    font-size: 11px; color: var(--green);
+  }
+  .stage {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; margin-bottom: 12px; position: relative; transition: all 0.3s;
+  }
+  .stage.done { border-color: rgba(46, 213, 115, 0.3); }
+  .stage.active {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 1px var(--purple), 0 0 24px rgba(124, 77, 255, 0.2);
+  }
+  .stage-head {
+    display: flex; gap: 12px; align-items: center; margin-bottom: 10px;
+  }
+  .stage-icon {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .stage-icon.s1 { background: rgba(124, 77, 255, 0.15); }
+  .stage-icon.s2 { background: rgba(0, 212, 255, 0.15); }
+  .stage-icon.s3 { background: rgba(255, 179, 71, 0.15); }
+  .stage-icon.s4 { background: rgba(255, 93, 143, 0.15); }
+  .stage-title { flex: 1; }
+  .stage-title h3 { font-size: 14px; font-weight: 700; }
+  .stage-title .model {
+    font-size: 11px; color: var(--muted); margin-top: 2px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .stage-status {
+    font-size: 11px; padding: 3px 8px; border-radius: 8px; font-weight: 600;
+  }
+  .stage-status.done { background: rgba(46, 213, 115, 0.15); color: var(--green); }
+  .stage-status.active {
+    background: rgba(124, 77, 255, 0.15); color: var(--purple);
+  }
+  .stage-status.queued { background: rgba(138, 138, 174, 0.15); color: var(--muted); }
+  .stage-stats {
+    display: flex; gap: 14px; font-size: 11px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ─────────────── Reasoning preview ─────────────── */
+  .thinking-box {
+    margin-top: 12px; padding: 12px; background: var(--bg);
+    border: 1px dashed rgba(124, 77, 255, 0.3); border-radius: 8px;
+    font-size: 12px; line-height: 1.55; color: var(--muted);
+    font-style: italic; max-height: 90px; overflow: hidden; position: relative;
+  }
+  .thinking-box::after {
+    content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 30px;
+    background: linear-gradient(transparent, var(--bg));
+  }
+  .thinking-box .label {
+    display: inline-block; padding: 1px 6px; border-radius: 4px;
+    background: rgba(124, 77, 255, 0.2); color: var(--purple);
+    font-size: 9px; letter-spacing: 0.5px; font-weight: 700;
+    text-transform: uppercase; font-style: normal; margin-right: 8px;
+  }
+
+  /* ─────────────── Right panel: Output ─────────────── */
+  .output {
+    grid-column: 2 / 3; grid-row: 1 / 3;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+
+  .character-card {
+    background: linear-gradient(180deg, var(--panel), var(--bg2));
+    border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+  }
+  .character-hero {
+    padding: 30px; background: 
+      linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(6,6,13,0.9) 100%),
+      radial-gradient(ellipse at top, rgba(124, 77, 255, 0.3), transparent 60%);
+    text-align: center;
+  }
+  .char-portrait {
+    width: 200px; height: 200px; margin: 0 auto 18px; border-radius: 12px;
+    background: linear-gradient(135deg, #1a1a3a, #3a1a3a);
+    display: grid; place-items: center; font-size: 90px;
+    border: 1px solid var(--border); position: relative;
+    box-shadow: 0 16px 48px rgba(124, 77, 255, 0.4),
+                inset 0 0 60px rgba(255, 93, 143, 0.15);
+  }
+  .char-portrait::before {
+    content: ""; position: absolute; inset: -2px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--pink), var(--purple), var(--cyan));
+    z-index: -1;
+  }
+  .char-name {
+    font-size: 28px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px;
+    background: linear-gradient(90deg, #fff, #ffd1e0);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .char-tagline {
+    font-size: 13px; color: var(--muted); font-style: italic;
+  }
+  .char-tags {
+    display: flex; gap: 6px; justify-content: center; margin-top: 14px; flex-wrap: wrap;
+  }
+  .tag {
+    padding: 3px 10px; font-size: 11px; border-radius: 10px;
+    background: rgba(0, 212, 255, 0.1); color: var(--cyan);
+    border: 1px solid rgba(0, 212, 255, 0.3);
+  }
+  .tag.amber { background: rgba(255, 179, 71, 0.1); color: var(--amber);
+               border-color: rgba(255, 179, 71, 0.3); }
+  .tag.pink  { background: rgba(255, 93, 143, 0.1); color: var(--pink);
+               border-color: rgba(255, 93, 143, 0.3); }
+
+  .bible-section {
+    padding: 22px; border-top: 1px solid var(--border);
+  }
+  .bible-section h3 {
+    font-size: 13px; color: var(--muted); margin-bottom: 14px; letter-spacing: 0.5px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .bible-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  }
+  .bible-field {
+    background: var(--bg2); border-radius: 8px; padding: 12px;
+    border: 1px solid var(--border);
+  }
+  .bible-field label {
+    font-size: 10px; color: var(--muted); letter-spacing: 0.6px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .bible-field .value {
+    font-size: 13px; margin-top: 6px; line-height: 1.5;
+  }
+
+  /* ─────────────── Dialogue samples ─────────────── */
+  .dialogue {
+    background: linear-gradient(180deg, var(--panel), var(--bg2));
+    border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+  }
+  .dialogue h3 {
+    font-size: 13px; color: var(--muted); margin-bottom: 14px; letter-spacing: 0.5px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .quote {
+    border-left: 3px solid var(--pink); padding: 10px 14px; margin-bottom: 10px;
+    background: var(--bg2); border-radius: 0 8px 8px 0;
+    font-size: 13px; line-height: 1.55; color: var(--text); font-style: italic;
+  }
+  .quote .ctx {
+    display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.4px;
+    text-transform: uppercase; margin-bottom: 6px; font-style: normal; font-weight: 600;
+  }
+
+  /* ─────────────── Asset bar ─────────────── */
+  .assets {
+    grid-column: 1 / 3;
+    background: linear-gradient(135deg, rgba(124, 77, 255, 0.08), rgba(255, 93, 143, 0.08));
+    border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px;
+    display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  }
+  .asset {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: var(--panel); border-radius: 10px;
+    border: 1px solid var(--border); flex: 1; min-width: 200px;
+  }
+  .asset-icon {
+    width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+    background: rgba(124, 77, 255, 0.15); font-size: 16px;
+  }
+  .asset-info { flex: 1; }
+  .asset-info .name { font-size: 13px; font-weight: 600; }
+  .asset-info .size { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .asset-dl {
+    padding: 6px 12px; border-radius: 6px; background: var(--purple); color: white;
+    font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer;
+    border: none;
+  }
+
+  .fab {
+    position: fixed; right: 28px; bottom: 28px;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    color: white; border: none; padding: 14px 22px; border-radius: 28px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 16px 36px rgba(124, 77, 255, 0.5);
+    display: flex; align-items: center; gap: 8px; z-index: 10;
+  }
+
+  /* Hidden by default; toggled via screen ID */
+  body[data-screen="2"] .container > .input-card,
+  body[data-screen="2"] .container > .pipeline { display: none; }
+  body[data-screen="2"] .container > .output { grid-column: 1 / 3; }
+  body[data-screen="2"] .character-hero .char-portrait { width: 280px; height: 280px; font-size: 130px; }
+</style>
+</head>
+<body data-screen="1">
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">⚒️</div>
+    <div class="brand-text">
+      <h1>MiMo Lore Forge</h1>
+      <p>Cinematic character pipeline · Powered by Xiaomi MiMo</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge">v1.0</span>
+    <span class="badge live">Pipeline Active</span>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ─────────────── INPUT ─────────────── -->
+  <section class="input-card">
+    <h2>📥 Concept Input</h2>
+    <div class="prompt">"A samurai cyberpunk, exiled from a corporate clan after refusing to assassinate a rival's daughter. Carries his great-grandfather's katana fitted with a neural-link guard. Tragic, weary, but loyal to his own moral code."</div>
+    <div class="meta-row">
+      <span class="meta">⏱ <b>14m 22s</b> wall time</span>
+      <span class="meta">🔢 <b>18,432</b> total tokens</span>
+      <span class="meta">🧠 <b>3 MiMo variants</b> orchestrated</span>
+    </div>
+  </section>
+
+  <!-- ─────────────── PIPELINE STAGES ─────────────── -->
+  <section class="pipeline">
+    <h2>
+      <span>🔮 Generation Pipeline</span>
+      <span class="total">4 / 4 stages complete</span>
+    </h2>
+
+    <div class="stage done">
+      <div class="stage-head">
+        <div class="stage-icon s1">🧠</div>
+        <div class="stage-title">
+          <h3>Stage 1 · Character Bible</h3>
+          <div class="model">mimo-v2.5-pro · thinking mode</div>
+        </div>
+        <span class="stage-status done">Done</span>
+      </div>
+      <div class="stage-stats">
+        <span>⏱ 4m 18s</span>
+        <span>🔢 8,204 tokens</span>
+        <span>📑 53 fields generated</span>
+        <span>🧠 reasoning_tokens: 5,120</span>
+      </div>
+      <div class="thinking-box">
+        <span class="label">thinking</span>
+        Deep analysis: the user wants moral complexity ("refused to assassinate a daughter") which suggests Bushidō tension. Era-mix: feudal honor + cyberpunk dystopia → name should hybridize. "Kael" too generic; lean Japanese-Mandarin. Settle on "Kenji Akiyama" with kanji 暁山 (dawn mountain) — mirrors his exile (mountain hermit) and dawn (rebirth). Voice: low register, sparse speech, archaic verb endings on serious lines, slang on casual...
+      </div>
+    </div>
+
+    <div class="stage done">
+      <div class="stage-head">
+        <div class="stage-icon s2">👁️</div>
+        <div class="stage-title">
+          <h3>Stage 2 · Visual Style Guide</h3>
+          <div class="model">mimo-v2-omni · multimodal</div>
+        </div>
+        <span class="stage-status done">Done</span>
+      </div>
+      <div class="stage-stats">
+        <span>⏱ 2m 41s</span>
+        <span>🔢 3,109 tokens</span>
+        <span>🎨 4-view reference sheet</span>
+        <span>📐 SDXL prompt: 286 tokens</span>
+      </div>
+    </div>
+
+    <div class="stage done">
+      <div class="stage-head">
+        <div class="stage-icon s3">🧊</div>
+        <div class="stage-title">
+          <h3>Stage 3 · 3D Mesh Generation</h3>
+          <div class="model">Hunyuan3D-2 · cloud GPU</div>
+        </div>
+        <span class="stage-status done">Done</span>
+      </div>
+      <div class="stage-stats">
+        <span>⏱ 6m 51s</span>
+        <span>🧊 386,420 faces</span>
+        <span>🎨 1024×1024 texture</span>
+        <span>📦 GLB · 11.2 MB</span>
+      </div>
+    </div>
+
+    <div class="stage done">
+      <div class="stage-head">
+        <div class="stage-icon s4">⚡</div>
+        <div class="stage-title">
+          <h3>Stage 4 · Voice & Dialogue</h3>
+          <div class="model">mimo-v2-flash · low-latency</div>
+        </div>
+        <span class="stage-status done">Done</span>
+      </div>
+      <div class="stage-stats">
+        <span>⏱ 0m 32s</span>
+        <span>🔢 7,119 tokens</span>
+        <span>🎤 5 dialogue samples</span>
+        <span>🔊 voice profile JSON</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────── OUTPUT ─────────────── -->
+  <section class="output">
+
+    <div class="character-card">
+      <div class="character-hero">
+        <div class="char-portrait">⚔️</div>
+        <div class="char-name">Kenji Akiyama</div>
+        <div class="char-tagline">"The blade remembers what the man chooses to forget."</div>
+        <div class="char-tags">
+          <span class="tag">Cyberpunk</span>
+          <span class="tag amber">Exiled Samurai</span>
+          <span class="tag pink">Tragic Loyalist</span>
+        </div>
+      </div>
+
+      <div class="bible-section">
+        <h3>📖 Character Bible · Excerpt</h3>
+        <div class="bible-grid">
+          <div class="bible-field">
+            <label>Birthplace</label>
+            <div class="value">Neo-Kyoto Sector 7 · 2087, raised in Hosokawa-Mizuno corporate compound</div>
+          </div>
+          <div class="bible-field">
+            <label>Core Conflict</label>
+            <div class="value">Loyalty to clan code vs his own definition of honor — the wound that defines every choice</div>
+          </div>
+          <div class="bible-field">
+            <label>Speech Pattern</label>
+            <div class="value">Sparse, low register. Archaic verb endings on serious matters. Code-switches into street Mandarin when angry.</div>
+          </div>
+          <div class="bible-field">
+            <label>Iconic Item</label>
+            <div class="value">Katana "Yūmei" 幽冥 — neural-link tsuba inherited 4 generations</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dialogue">
+      <h3>💬 Dialogue Samples · MiMo v2-flash</h3>
+      <div class="quote">
+        <span class="ctx">First meeting · Suspicious</span>
+        "You came alone. Either you're brave or you've already buried me in your head. Which is it?"
+      </div>
+      <div class="quote">
+        <span class="ctx">Confronted with past · Quiet</span>
+        "I broke my oath. I wear the shame. The blade does not — that is mercy I owe it, not myself."
+      </div>
+      <div class="quote">
+        <span class="ctx">Combat · Final stance</span>
+        "刃が記憶している。お前のことを。" — The blade remembers. It remembers you.
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ─────────────── ASSETS ─────────────── -->
+  <section class="assets">
+    <div class="asset">
+      <div class="asset-icon">📜</div>
+      <div class="asset-info">
+        <div class="name">character_bible.json</div>
+        <div class="size">53 fields · 14.2 KB</div>
+      </div>
+      <button class="asset-dl">Download</button>
+    </div>
+    <div class="asset">
+      <div class="asset-icon">🎨</div>
+      <div class="asset-info">
+        <div class="name">reference_sheet.png</div>
+        <div class="size">4-view · 2048×2048 · 4.8 MB</div>
+      </div>
+      <button class="asset-dl">Download</button>
+    </div>
+    <div class="asset">
+      <div class="asset-icon">🧊</div>
+      <div class="asset-info">
+        <div class="name">kenji_akiyama.glb</div>
+        <div class="size">386K faces · textured · 11.2 MB</div>
+      </div>
+      <button class="asset-dl">Download</button>
+    </div>
+    <div class="asset">
+      <div class="asset-icon">🎤</div>
+      <div class="asset-info">
+        <div class="name">dialogue_samples.txt</div>
+        <div class="size">5 lines + voice profile · 3.1 KB</div>
+      </div>
+      <button class="asset-dl">Download</button>
+    </div>
+  </section>
+
+</main>
+
+<button class="fab">⚒️ Forge new character</button>
+
+</body>
+</html>
